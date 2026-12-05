@@ -69,9 +69,34 @@ composer require jenswittmann/kirby-update-check
 | `frontend`     | `false`                                  | For hosts without a cronjob: runs the check once every 24 hours, triggered by a frontend request. It runs after the response has been sent (needs PHP-FPM/FastCGI, otherwise that one visitor waits). Panel, API and media requests don't trigger it. |
 | `interval`     | `0`                                      | Minimum number of days between two emails (e.g. `3`). Updates found in between are collected and mailed once the time is up. `0` sends an email as soon as anything changes. Applies to the cronjob route and to `frontend` alike. |
 | `securityInterval` | `0`                                  | Like `interval`, but used when at least one update is a security update, e.g. `1` for at most one email per day. |
+| `statusToken`  | `null`                                   | Bearer token for the JSON status endpoint (see below). The endpoint is disabled until a token is set. |
+| `statusCache`  | `60`                                     | Minutes the status result is cached, so monitoring requests don't hit Packagist every time. `0` disables the cache. |
 | `intro`        | English default text                     | Introduction at the top of the email (plain text). Set to `''` to remove it. |
 
 All options are set under the `jenswittmann.kirby-update-check` key.
+
+## Status endpoint for monitoring (Oh Dear & co.)
+
+For sites that should be flagged when an update is due, the plugin can also serve the versions as JSON. Set a `statusToken` (different from `token`) and call:
+
+```
+GET https://example.com/cron/update-status
+Authorization: Bearer your-status-token
+```
+
+```json
+{
+  "kirby": { "version": "5.1.2", "latest": "5.1.3", "outdated": true, "security": false },
+  "plugins": [
+    { "name": "vendor/plugin", "version": "1.2.0", "latest": "1.3.0", "outdated": true, "security": false }
+  ],
+  "summary": { "status": "outdated", "updates_available": 2, "security_updates": 0, "checked_at": "2026-12-05T20:00:00+01:00" }
+}
+```
+
+`summary.status` is `ok`, `outdated` or `security`, so a monitor never has to compare versions itself. The token is only accepted in the `Authorization` header (not in the URL, so it stays out of access logs). A missing or wrong token gets the regular 404 page.
+
+**Oh Dear:** add the URL as an uptime check or an API monitor, set the request header `Authorization: Bearer …` and assert that the response contains `"status":"ok"` (or, with a JSON assertion, `summary.status` equals `ok`). A site with open updates then shows up as failing.
 
 ## Responses
 
