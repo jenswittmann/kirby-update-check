@@ -1,6 +1,7 @@
 <?php
 
 use Kirby\Cms\App;
+use Kirby\Http\Response;
 
 App::plugin('jenswittmann/kirby-update-check', [
     'options' => [
@@ -22,6 +23,10 @@ App::plugin('jenswittmann/kirby-update-check', [
         'interval'       => 0,
         // the same for emails that contain a security update
         'securityInterval' => 0,
+        // optional: Bearer token for the JSON status endpoint, e.g. for Oh Dear. Disabled without it
+        'statusToken'    => null,
+        // minutes the status result is cached, 0 = no cache
+        'statusCache'    => 60,
         // introduction at the top of the email, empty string to disable
         'intro'        => 'Updates are available for your Kirby site. Please review the changes below and update the affected packages. Entries marked "Security" should be installed as soon as possible.',
     ],
@@ -68,6 +73,23 @@ App::plugin('jenswittmann/kirby-update-check', [
         },
     ],
     'routes' => [
+        [
+            'pattern' => 'cron/update-status',
+            'method'  => 'GET',
+            'action'  => function () {
+                $token  = option('jenswittmann.kirby-update-check.statusToken');
+                $header = (string) kirby()->request()->header('Authorization');
+
+                // disabled without a token, wrong or missing token looks like a missing page
+                if (empty($token) || !preg_match('/^Bearer (.+)$/', $header, $match) || !hash_equals((string) $token, $match[1])) {
+                    return false;
+                }
+
+                return Response::json(require __DIR__ . '/status.php', 200, false, [
+                    'Cache-Control' => 'no-store',
+                ]);
+            },
+        ],
         [
             'pattern' => 'cron/update-check',
             'action'  => function () {
