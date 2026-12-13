@@ -107,6 +107,30 @@ It returns two results, `KirbyUpdate` and `KirbyPluginUpdates`, with the status 
 
 **Oh Dear as a plain HTTP monitor:** add the URL as an uptime check or an API monitor, set the request header `Authorization: Bearer …` and assert that the response contains `"status":"ok"` (or, with a JSON assertion, `summary.status` equals `ok`). A site with open updates then shows up as failing.
 
+### Setup in Oh Dear
+
+1. Open the monitor of the site and enable the **Application health** check.
+2. Set the result URL to `https://example.com/cron/update-health` and the secret to your `statusToken`. Oh Dear sends it as the `oh-dear-health-check-secret` header.
+3. Oh Dear checks every minute by default. The plugin caches the update data for 60 minutes (`statusCache`), so a shorter interval doesn't cause more requests to GitHub or Packagist.
+
+With the plain HTTP monitor variant (`/cron/update-status`), enable only the uptime check, set the header `Authorization: Bearer …` and the JSON assertion `summary.status` equals `ok`, and check once a day.
+
+### Keeping the token out of `config.php`
+
+Read the token from the environment instead of committing it:
+
+```php
+'jenswittmann.kirby-update-check' => [
+    'statusToken' => getenv('STATUS_TOKEN') ?: null,
+],
+```
+
+Set `STATUS_TOKEN` in the server environment or load it from a `.env` file that is not in the web root or in Git. Without a value the endpoints stay disabled.
+
+### Alerts only for security updates
+
+The health results map to Oh Dear's statuses: an ordinary update is a `warning`, a security update is `failed`. In Oh Dear's notification settings for the application health check, route `failed` to the channels that should wake someone up and leave `warning` to a quiet channel or none. With the plain HTTP monitor, assert `summary.security_updates` equals `0` instead of `summary.status`.
+
 ## Responses
 
 | Request                   | Response                      |
