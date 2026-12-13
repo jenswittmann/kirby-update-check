@@ -96,7 +96,16 @@ Authorization: Bearer your-status-token
 
 `summary.status` is `ok`, `outdated` or `security`, so a monitor never has to compare versions itself. The token is only accepted in the `Authorization` header (not in the URL, so it stays out of access logs). A missing or wrong token gets the regular 404 page.
 
-**Oh Dear:** add the URL as an uptime check or an API monitor, set the request header `Authorization: Bearer …` and assert that the response contains `"status":"ok"` (or, with a JSON assertion, `summary.status` equals `ok`). A site with open updates then shows up as failing.
+**Oh Dear application health (recommended):** the plugin also answers in Oh Dear's application health format, so no extra monitor is needed:
+
+```
+GET https://example.com/cron/update-health
+oh-dear-health-check-secret: your-status-token
+```
+
+It returns two results, `KirbyUpdate` and `KirbyPluginUpdates`, with the status `ok`, `warning` (update available) or `failed` (security update). The outdated packages are listed in `notificationMessage` and `meta`. In Oh Dear, enable the application health check on the monitor, use this URL as the result URL and the `statusToken` as the secret. `Authorization: Bearer` works here too; the token is never accepted in the URL.
+
+**Oh Dear as a plain HTTP monitor:** add the URL as an uptime check or an API monitor, set the request header `Authorization: Bearer …` and assert that the response contains `"status":"ok"` (or, with a JSON assertion, `summary.status` equals `ok`). A site with open updates then shows up as failing.
 
 ## Responses
 

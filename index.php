@@ -3,6 +3,29 @@
 use Kirby\Cms\App;
 use Kirby\Http\Response;
 
+/**
+ * The status endpoints share one token (`statusToken`). It is accepted in the
+ * `Authorization: Bearer` header or in Oh Dear's `oh-dear-health-check-secret`
+ * header, never in the URL, so it stays out of access logs.
+ */
+function kirbyUpdateCheckStatusAuthorized(): bool
+{
+    $token = option('jenswittmann.kirby-update-check.statusToken');
+
+    if (empty($token)) {
+        return false;
+    }
+
+    $request = kirby()->request();
+    $given   = (string) $request->header('oh-dear-health-check-secret');
+
+    if ($given === '' && preg_match('/^Bearer (.+)$/', (string) $request->header('Authorization'), $match)) {
+        $given = $match[1];
+    }
+
+    return $given !== '' && hash_equals((string) $token, $given);
+}
+
 App::plugin('jenswittmann/kirby-update-check', [
     'options' => [
         'cache'        => true,
@@ -77,15 +100,26 @@ App::plugin('jenswittmann/kirby-update-check', [
             'pattern' => 'cron/update-status',
             'method'  => 'GET',
             'action'  => function () {
-                $token  = option('jenswittmann.kirby-update-check.statusToken');
-                $header = (string) kirby()->request()->header('Authorization');
-
                 // disabled without a token, wrong or missing token looks like a missing page
-                if (empty($token) || !preg_match('/^Bearer (.+)$/', $header, $match) || !hash_equals((string) $token, $match[1])) {
+                if (!kirbyUpdateCheckStatusAuthorized()) {
                     return false;
                 }
 
                 return Response::json(require __DIR__ . '/status.php', 200, false, [
+                    'Cache-Control' => 'no-store',
+                ]);
+            },
+        ],
+        [
+            // the same result in the format of Oh Dear's application health check
+            'pattern' => 'cron/update-health',
+            'method'  => 'GET',
+            'action'  => function () {
+                if (!kirbyUpdateCheckStatusAuthorized()) {
+                    return false;
+                }
+
+                return Response::json(require __DIR__ . '/health.php', 200, false, [
                     'Cache-Control' => 'no-store',
                 ]);
             },
